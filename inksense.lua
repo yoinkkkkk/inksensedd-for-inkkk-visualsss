@@ -330,12 +330,230 @@ function Library.new()
 			if modalBypassBtn then modalBypassBtn:Destroy() modalBypassBtn = nil end
 		end
 	end
-	TrackConn(UserInputService.InputBegan:Connect(function(input, gpe)
-		if not gpe and (input.KeyCode == Enum.KeyCode.Insert or input.KeyCode == Enum.KeyCode.Delete) then
-			outerFrame.Visible = not outerFrame.Visible
+
+	-- Minimize / restore system -------------------------------------------------
+	-- The floating badge is a single TextButton. Keeping the rich text on the
+	-- button itself means mouse/touch input is never lost to child labels.
+	local minimizeButton = Create("TextButton", {
+		Size = UDim2.fromOffset(25, 20),
+		Position = UDim2.new(1, -34, 0, 4),
+		BackgroundColor3 = Theme.GroupBg,
+		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Text = "−",
+		Font = Enum.Font.GothamBold,
+		TextSize = 17,
+		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		ZIndex = 70,
+		Parent = mainInner
+	})
+	Create("UICorner", { CornerRadius = UDim.new(0, 4), Parent = minimizeButton })
+	Create("UIStroke", { Color = Color3.fromRGB(58, 58, 58), Thickness = 1, Parent = minimizeButton })
+
+	local ICON_SIZE = 50
+	local ICON_EDGE_PADDING = 10
+	local DRAG_THRESHOLD = 7
+	local floatingButton = Create("TextButton", {
+		Name = "InksenseFloatingButton",
+		AnchorPoint = Vector2.new(0, 0),
+		Size = UDim2.fromOffset(ICON_SIZE, ICON_SIZE),
+		Position = UDim2.fromOffset(ICON_EDGE_PADDING, ICON_EDGE_PADDING),
+		BackgroundColor3 = Color3.fromRGB(16, 20, 28),
+		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Active = true,
+		Selectable = false,
+		RichText = true,
+		Text = '<font color="#F2F2F2">I</font><font color="#8CC14D">S</font>',
+		Font = Enum.Font.GothamBold,
+		TextSize = 20,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextWrapped = false,
+		Visible = false,
+		ZIndex = 2000,
+		Parent = gui
+	})
+	-- The reference uses a near-square radius (about 18% of the side),
+	-- a dark flat center, and a stronger cyan -> violet -> lime outline.
+	Create("UICorner", { CornerRadius = UDim.new(0, 10), Parent = floatingButton })
+	local floatingStroke = Create("UIStroke", {
+		Color = Color3.new(1, 1, 1),
+		Thickness = 2.15,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Parent = floatingButton
+	})
+	-- Keep the top-strip cyan, pink and lime hues, arranged as one reference-style sweep.
+	local floatingGradient = Create("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new({
+			-- One clean cyan -> violet/pink -> lime sweep, closer to the reference icon.
+			ColorSequenceKeypoint.new(0.00, Color3.fromRGB(55, 177, 218)),
+			ColorSequenceKeypoint.new(0.28, Color3.fromRGB(126, 128, 198)),
+			ColorSequenceKeypoint.new(0.52, Color3.fromRGB(204, 70, 188)),
+			ColorSequenceKeypoint.new(0.78, Color3.fromRGB(218, 183, 70)),
+			ColorSequenceKeypoint.new(1.00, Color3.fromRGB(204, 227, 53))
+		}),
+		Parent = floatingStroke
+	})
+
+	-- Rotate the stroke gradient continuously while the floating icon is shown.
+	-- The loop closes at 360 degrees, so the movement has no reset/jump.
+	local floatingGradientRotation = 0
+	TrackConn(RunService.RenderStepped:Connect(function(dt)
+		if not floatingButton.Visible then return end
+		floatingGradientRotation = (floatingGradientRotation + dt * 42) % 360
+		floatingGradient.Rotation = floatingGradientRotation
+	end))
+
+	local floatingDragState = nil
+
+	local function GetViewportSize()
+		local camera = workspace.CurrentCamera
+		if camera then return camera.ViewportSize end
+		return Vector2.new(1920, 1080)
+	end
+
+	local function ClampFloatingPosition(position)
+		local viewport = GetViewportSize()
+		local minX = math.min(ICON_EDGE_PADDING, math.max(0, viewport.X - ICON_SIZE))
+		local minY = math.min(ICON_EDGE_PADDING, math.max(0, viewport.Y - ICON_SIZE))
+		local maxX = math.max(minX, viewport.X - ICON_SIZE - ICON_EDGE_PADDING)
+		local maxY = math.max(minY, viewport.Y - ICON_SIZE - ICON_EDGE_PADDING)
+		return Vector2.new(
+			math.clamp(position.X, minX, maxX),
+			math.clamp(position.Y, minY, maxY)
+		)
+	end
+
+	local function SetFloatingPosition(position)
+		local clamped = ClampFloatingPosition(position)
+		-- Always use offset-only coordinates. Never mix AbsolutePosition with
+		-- ScreenGui offsets: that was the source of the previous jump on drag.
+		floatingButton.Position = UDim2.fromOffset(
+			math.floor(clamped.X + 0.5),
+			math.floor(clamped.Y + 0.5)
+		)
+	end
+
+	local function PlaceFloatingButtonAtMenuCenter()
+		-- Place the floating icon exactly over the center of the window being
+		-- minimized. Recalculate on every minimize so moving/resizing the GUI
+		-- before closing is always reflected in the icon's initial position.
+		local menuTopLeft = outerFrame.AbsolutePosition
+		local menuSize = outerFrame.AbsoluteSize
+		local menuCenter = menuTopLeft + (menuSize / 2)
+		SetFloatingPosition(menuCenter - Vector2.new(ICON_SIZE / 2, ICON_SIZE / 2))
+	end
+
+	local function SetMenuVisible(isVisible)
+		isVisible = (isVisible == true)
+		if isVisible then
+			-- Cancel an in-progress drag if the keyboard opens the menu.
+			floatingDragState = nil
+		else
+			PlaceFloatingButtonAtMenuCenter()
 			if self.OpenPicker then self.OpenPicker.Visible = false end
-			if self.OpenDropdown and self.OpenDropdown.Close then self.OpenDropdown.Close() end
-			SetModalUnlock(outerFrame.Visible)
+			if self.OpenDropdown and self.OpenDropdown.Close then
+				pcall(self.OpenDropdown.Close)
+			end
+		end
+		outerFrame.Visible = isVisible
+		floatingButton.Visible = not isVisible
+		SetModalUnlock(isVisible)
+	end
+
+	TrackConn(minimizeButton.Activated:Connect(function()
+		if outerFrame.Visible then SetMenuVisible(false) end
+	end))
+
+	local function BeginFloatingDrag(input)
+		if not floatingButton.Visible or floatingDragState then return end
+		local inputType = input.UserInputType
+		if inputType ~= Enum.UserInputType.MouseButton1 and inputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		local currentPosition = floatingButton.Position
+		local pointerPosition
+		if inputType == Enum.UserInputType.MouseButton1 then
+			-- MouseButton1.Position can be zero on some clients; use the live
+			-- mouse location for both the start and all later movement samples.
+			pointerPosition = UserInputService:GetMouseLocation()
+		else
+			pointerPosition = Vector2.new(input.Position.X, input.Position.Y)
+		end
+		floatingDragState = {
+			inputType = inputType,
+			inputObject = input,
+			startPointer = pointerPosition,
+			startButton = Vector2.new(currentPosition.X.Offset, currentPosition.Y.Offset),
+			moved = false
+		}
+	end
+
+	local function UpdateFloatingDrag(screenPosition)
+		local state = floatingDragState
+		if not state then return end
+		local pointer = Vector2.new(screenPosition.X, screenPosition.Y)
+		local delta = pointer - state.startPointer
+		if not state.moved then
+			if delta.Magnitude < DRAG_THRESHOLD then return end
+			state.moved = true
+		end
+		SetFloatingPosition(state.startButton + delta)
+	end
+
+	local function EndFloatingDrag(input, expectedType)
+		local state = floatingDragState
+		if not state then return end
+		if state.inputType ~= expectedType then return end
+		if expectedType == Enum.UserInputType.MouseButton1 then
+			if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+		elseif expectedType == Enum.UserInputType.Touch then
+			if input.UserInputType ~= Enum.UserInputType.Touch then return end
+			if state.inputObject and input ~= state.inputObject then return end
+		end
+		floatingDragState = nil
+		-- Only a stationary press/release restores the window. A drag never does.
+		if not state.moved then SetMenuVisible(true) end
+	end
+
+	TrackConn(floatingButton.InputBegan:Connect(BeginFloatingDrag))
+
+	-- Mouse movement is global so releasing outside the icon still ends cleanly.
+	TrackConn(UserInputService.InputChanged:Connect(function(input)
+		local state = floatingDragState
+		if state and state.inputType == Enum.UserInputType.MouseButton1
+			and input.UserInputType == Enum.UserInputType.MouseMovement then
+			UpdateFloatingDrag(UserInputService:GetMouseLocation())
+		end
+	end))
+	TrackConn(UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			EndFloatingDrag(input, Enum.UserInputType.MouseButton1)
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			EndFloatingDrag(input, Enum.UserInputType.Touch)
+		end
+	end))
+
+	-- Touch has its own movement signal; the original touch object is matched
+	-- so a second finger cannot hijack the current drag.
+	TrackConn(UserInputService.TouchMoved:Connect(function(input)
+		local state = floatingDragState
+		if state and state.inputType == Enum.UserInputType.Touch
+			and input == state.inputObject then
+			UpdateFloatingDrag(input.Position)
+		end
+	end))
+	TrackConn(UserInputService.TouchEnded:Connect(function(input)
+		EndFloatingDrag(input, Enum.UserInputType.Touch)
+	end))
+
+	TrackConn(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+		if not gameProcessed and (input.KeyCode == Enum.KeyCode.Insert or input.KeyCode == Enum.KeyCode.Delete) then
+			SetMenuVisible(not outerFrame.Visible)
 		end
 	end))
 	SetModalUnlock(outerFrame.Visible)
