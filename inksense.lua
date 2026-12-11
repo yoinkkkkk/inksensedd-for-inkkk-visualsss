@@ -1264,6 +1264,7 @@ ConfigState = {
 	GESP_ToolPos = "Bottom",
 	GESP_ToolColor = Color3.fromRGB(255, 200, 180),
 	GESP_ToolStrokeColor = Color3.fromRGB(0, 0, 0),
+	GESP_ToolOutline = true,
 	GESP_ToolRainbow = false,
 	GESP_ToolRainbowSpeed = 50,
 	GESP_HeadDot = false,
@@ -1337,6 +1338,7 @@ ConfigState = {
 	ESP_NickStrokeColor = Color3.fromRGB(0, 0, 0),
 	ESP_DistStrokeColor = Color3.fromRGB(0, 0, 0),
 	ESP_ToolStrokeColor = Color3.fromRGB(0, 0, 0),
+	ESP_ToolOutline = true,
 	ESP_Tool = false,
 	ESP_GlobalMaxDist = 151488,
 	ESP_ToolColor = Color3.fromRGB(161, 207, 47), ESP_ToolSize = 11, ESP_ToolPos = "Bottom",
@@ -2141,7 +2143,7 @@ local function WireESPControls(api, scroll, P, opts)
 		api:AddSlider("Text Scale", 50, 200, 100, "%", cb("TextScale"))
 	end
 	ESPDivider(scroll)
-	ESPSectionLabel(scroll, "BOX")
+	ESPSectionLabel(scroll, "2D BOX")
 	api:AddCheckbox("Box", false, cb("Box2D"))
 	api:AddDropdown("Box Style", {"Bounding Full", "Bounding Corner", "Corner Default", "Full Default"}, "Bounding Full", function(v)
 		set("Box2DStyle", v)
@@ -2259,18 +2261,18 @@ local function WireESPControls(api, scroll, P, opts)
 	api:AddCheckbox("Rainbow Tracers", false, cb("TracerRainbow"))
 	api:AddSlider("Rainbow Speed Trc", 1, 100, 50, "%", cb("TracerRainbowSpeed"))
 	ESPDivider(scroll)
-	ESPSectionLabel(scroll, "HIGHLIGHT")
-	api:AddCheckbox("Highlight", false, cb("HLChams"))
+	ESPSectionLabel(scroll, "CHAMS")
+	api:AddCheckbox("Chams", false, cb("HLChams"))
 	api:AddCheckbox("Fill", true, cb("HLFillOn"))
 	api:AddSlider("Fill Transparency", 0, 100, 70, "%", cb100("HLFillTransp"))
 	api:AddCheckbox("Outline", false, cb("HLOutOn"))
 	api:AddSlider("Outline Transparency", 0, 100, 0, "%", cb100("HLOutTransp"))
 	color("Fill Color", "HLFillColor")
 	color("Outline Color", "HLOutColor")
-	api:AddCheckbox("Rainbow Highlight", false, cb("HLRainbow"))
+	api:AddCheckbox("Rainbow Chams", false, cb("HLRainbow"))
 	api:AddSlider("Rainbow Speed HL", 1, 100, 50, "%", cb("HLRainbowSpeed"))
 	ESPDivider(scroll)
-	ESPSectionLabel(scroll, "ARROWS")
+	ESPSectionLabel(scroll, "OFFSCREEN ARROWS")
 	api:AddCheckbox("Arrows", false, cb("Arrows"))
 	api:AddSlider("Arrow Size", 8, 40, 16, "px", cb("ArrowSize"))
 	api:AddSlider("Arrow Edge Padding", 10, 80, 30, "px", cb("ArrowDist"))
@@ -2302,34 +2304,42 @@ local function WireESPControls(api, scroll, P, opts)
 	api:AddCheckbox("Rainbow 3D Box", false, cb("Box3DRainbow"))
 	api:AddSlider("Rainbow Speed 3D", 1, 100, 50, "%", cb("Box3DRainbowSpeed"))
 	ESPDivider(scroll)
-	ESPSectionLabel(scroll, "TOOL ESP")
-	api:AddCheckbox("Held Item", false, cb("Tool"))
-	api:AddDropdown("Item Mode", {"Held Only", "Inventory All"}, get("ToolMode", "Held Only"), cb("ToolMode"))
-	api:AddSlider("Max Items", 1, 16, get("ToolMaxItems", 8), "", cb("ToolMaxItems"))
-	api:AddSlider("Tool Text Size", 8, 18, 11, "px", cb("ToolSize"))
-	api:AddDropdown("Tool Position", {"Bottom","Top"}, "Bottom", cb("ToolPos"))
-	color("Tool Color", "ToolColor")
-	api:AddCheckbox("Rainbow Tool", false, cb("ToolRainbow"))
-	api:AddSlider("Rainbow Speed Tool", 1, 100, 50, "%", cb("ToolRainbowSpeed"))
+	ESPSectionLabel(scroll, "WEAPON")
+	api:AddCheckbox("Weapon / Items", false, cb("Tool"))
+	api:AddDropdown("Show", {"Held Only", "Inventory All"}, get("ToolMode", "Held Only"), cb("ToolMode"))
+	api:AddSlider("Max Items", 1, 64, get("ToolMaxItems", 32), "", cb("ToolMaxItems"))
+	api:AddSlider("Text Size", 8, 18, 11, "px", cb("ToolSize"))
+	api:AddDropdown("Position", {"Bottom","Top"}, "Bottom", cb("ToolPos"))
+	color("Text Color", "ToolColor")
+	api:AddCheckbox("Outline", true, cb("ToolOutline"))
+	color("Outline Color", "ToolStrokeColor")
+	api:AddCheckbox("Rainbow", false, cb("ToolRainbow"))
+	api:AddSlider("Rainbow Speed", 1, 100, 50, "%", cb("ToolRainbowSpeed"))
 	ESPDivider(scroll)
-	ESPSectionLabel(scroll, "PLAYER HIGHLIGHTS")
-	api:AddCheckbox("Friend ESP", false, cb("Friend"))
+	ESPSectionLabel(scroll, "FRIEND")
+	api:AddCheckbox("Friend", false, cb("Friend"))
 	color("Friend Color", "FriendColor")
-	api:AddCheckbox("Head Dot ESP", false, cb("HeadDot"))
-	color("Head Dot Color", "HeadDotColor")
-	api:AddSlider("Head Dot Size", 2, 20, 6, "px", cb("HeadDotSize"))
-	api:AddCheckbox("Player State ESP", false, cb("State"))
-	color("State Color", "StateColor")
-	api:AddSlider("State Text Size", 8, 20, 10, "px", cb("StateSize"))
-	api:AddCheckbox("Rig Type ESP", false, cb("Rig"))
-	color("Rig Color", "RigColor")
-	api:AddSlider("Rig Text Size", 8, 20, 10, "px", cb("RigSize"))
 	ESPDivider(scroll)
-	ESPSectionLabel(scroll, "GLOBAL ESP FONT")
+	ESPSectionLabel(scroll, "HEAD DOT")
+	api:AddCheckbox("Head Dot", false, cb("HeadDot"))
+	color("Dot Color", "HeadDotColor")
+	api:AddSlider("Dot Size", 2, 20, 6, "px", cb("HeadDotSize"))
+	ESPDivider(scroll)
+	ESPSectionLabel(scroll, "STATE")
+	api:AddCheckbox("State (Idle / Jump / Run)", false, cb("State"))
+	color("State Color", "StateColor")
+	api:AddSlider("Text Size", 8, 20, 10, "px", cb("StateSize"))
+	ESPDivider(scroll)
+	ESPSectionLabel(scroll, "RIG")
+	api:AddCheckbox("Rig (R6 / R15)", false, cb("Rig"))
+	color("Rig Color", "RigColor")
+	api:AddSlider("Text Size", 8, 20, 10, "px", cb("RigSize"))
+	ESPDivider(scroll)
+	ESPSectionLabel(scroll, "FONT")
 	api:AddDropdown("ESP Font (all text)", {"Code","SourceSans","SourceSansBold","Gotham","GothamBold","Arial","ArialBold","Ubuntu","Legacy","Roboto","RobotoMono"}, "Code", cb("GlobalFont"))
 	ESPDivider(scroll)
-	ESPSectionLabel(scroll, "SOUND")
-	api:AddCheckbox("Sound ESP", false, cb("Sound"))
+	ESPSectionLabel(scroll, "FOOTSTEPS")
+	api:AddCheckbox("Footstep Rings", false, cb("Sound"))
 	api:AddSlider("Sound Max Distance", 20, 500, 150, "st", cb("SoundMaxDist"))
 	api:AddSlider("Sound Ring Size", 8, 64, 18, "", cb("SoundSize"))
 	api:AddSlider("Sound Transparency", 0, 90, 0, "%", cb100("SoundTransp"))
@@ -2343,8 +2353,8 @@ local function WireESPControls(api, scroll, P, opts)
 	api:AddCheckbox("Auto Stack Text ESP", true, cb("TextAutoStack"))
 	if opts.extraBottom then opts.extraBottom(api, scroll) end
 	ESPDivider(scroll)
-	ESPSectionLabel(scroll, "GLOBAL DISTANCE")
-	api:AddSlider("Global ESP Distance", 50, 151488, 151488, " st", cb("GlobalMaxDist"))
+	ESPSectionLabel(scroll, "DRAW DISTANCE")
+	api:AddSlider("Max Distance", 50, 151488, 151488, " st", cb("GlobalMaxDist"))
 end
 local playerESP = PlayerTab:AddGroupbox("Player ESP", "Left")
 local espScroll = playerESP._scroll
@@ -2363,8 +2373,8 @@ WireESPControls(guardESP, guardScroll, "GESP_", {
 	end,
 	extraBottom = function(api, scroll)
 		ESPDivider(scroll)
-		ESPSectionLabel(scroll, "NPCS GUARDS")
-		api:AddCheckbox("NPC Guard Chams", false, function(v) ConfigState.GESP_NPCChams = v end)
+		ESPSectionLabel(scroll, "NPC GUARDS")
+		api:AddCheckbox("NPC Chams", false, function(v) ConfigState.GESP_NPCChams = v end)
 		api:AddCheckbox("NPC Health Bar", false, function(v) ConfigState.GESP_NPCHBar = v end)
 		api:AddDropdown("NPC HB Position", {"Vertical Left","Vertical Right","Horizontal Top","Horizontal Bottom"}, "Vertical Left", function(v) ConfigState.GESP_NPCHBarPos = v end)
 		api:AddSlider("NPC Bar Thickness", 1, 24, 3, "px", function(v) ConfigState.GESP_NPCHBarThick = v end)
@@ -4284,7 +4294,7 @@ local function FormatToolItemsText(items, heldName, extra, useRich)
 	local function fmtOne(name, isHeld)
 		name = esc(name)
 		if useRich and isHeld then
-			return string.format('<font color="rgb(161,207,47)"><stroke color="rgb(77,184,255)" thickness="1">%s</stroke></font>', name)
+			return string.format('<font color="rgb(161,207,47)"><stroke color="rgb(77,184,255)" thickness="0.6" transparency="0.15">%s</stroke></font>', name)
 		elseif useRich then
 			return name
 		end
@@ -6452,9 +6462,10 @@ TrackConn(RunService.RenderStepped:Connect(function(dt)
 						local heldName = nil
 						local itemsOrStr, held, extra = CollectPlayerItems(player, char, mode, CF("ToolMaxItems") or 32)
 						heldName = held
-						itemText = FormatToolItemsText(itemsOrStr, heldName, extra, true)
+						local invAll = mode == "Inventory All"
+						itemText = FormatToolItemsText(itemsOrStr, heldName, extra, invAll)
 						if type(itemText) ~= "string" or itemText == "" then itemText = "None" end
-						pool.tool.RichText = true
+						pool.tool.RichText = invAll == true
 						local tc = CF("ToolRainbow") and GetRainbowCol(CF("ToolRainbowSpeed")) or (CF("ToolColor") or mainColor)
 						local tyOff
 						if CF("ToolPos") == "Top" then
@@ -6477,8 +6488,10 @@ TrackConn(RunService.RenderStepped:Connect(function(dt)
 						pool.tool.TextYAlignment = Enum.TextYAlignment.Top
 						pool.tool.Font = GetESPFont()
 						pool.tool.TextColor3 = tc
+						local outlineOn = CF("ToolOutline") ~= false
 						pool.tool.TextStrokeColor3 = CF("ToolStrokeColor") or Color3.new(0, 0, 0)
-						pool.tool.TextStrokeTransparency = 1
+						-- Inventory All: blue stroke is only on the held name. Held Only: your outline color.
+						pool.tool.TextStrokeTransparency = (invAll or not outlineOn) and 1 or 0
 						pool.tool.TextWrapped = false
 						pool.tool.ZIndex = 60
 						pool.tool.Visible = true
